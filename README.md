@@ -7,7 +7,7 @@
 Skills and MCP servers run with your permissions. agentwall checks every tool call *before* it runs
 and blocks the ones that steal secrets, phone home, hide code in base64 or wreck your machine.
 
-[![CI](https://github.com/OWNER/agentwall/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/agentwall/actions)
+[![CI](https://github.com/kim40404/agentwall/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/agentwall/actions)
 ![deps](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![tests](https://img.shields.io/badge/tests-96%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)

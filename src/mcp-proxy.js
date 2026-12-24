@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { evaluate } from './engine.js';
 import { loadPolicy, globToRegex } from './policy.js';
@@ -75,10 +77,44 @@ function lineSplitter(onLine) {
   };
 }
 
+function resolveWinCommand(command, cwd) {
+  const pathext = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  const hasSep = command.includes('\\') || command.includes('/') || /^[a-z]:/i.test(command);
+  const dirs = hasSep ? [cwd] : [cwd, ...(process.env.PATH || process.env.Path || '').split(path.delimiter).filter(Boolean)];
+  const hasExt = Boolean(path.extname(command));
+  const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+  for (const dir of dirs) {
+    const base = path.resolve(dir, command);
+    if (hasExt && isFile(base)) return base;
+    for (const ext of pathext) {
+      if (isFile(base + ext)) return base + ext;
+    }
+    if (!hasExt && hasSep && isFile(base)) return base;
+  }
+  return command;
+}
+
+function quoteWinCmd(arg, escapeMeta = true) {
+  let s = String(arg).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1');
+  s = `"${s}"`;
+  return escapeMeta ? s.replace(/[()%!^"<>&|]/g, '^$&') : s;
+}
+
+export function spawnMcpChild(command, args = [], { cwd = process.cwd(), stdio = ['pipe', 'pipe', 'inherit'], env = process.env } = {}) {
+  if (process.platform !== 'win32') return spawn(command, args, { cwd, stdio, env });
+  const resolved = resolveWinCommand(command, cwd);
+  if (/\.(?:cmd|bat)$/i.test(resolved)) {
+    const comspec = process.env.ComSpec || 'cmd.exe';
+    const line = [quoteWinCmd(resolved, false), ...args.map((a) => quoteWinCmd(a, true))].join(' ');
+    return spawn(comspec, ['/d', '/s', '/c', `"${line}"`], { cwd, stdio, env, windowsVerbatimArguments: true });
+  }
+  return spawn(resolved, args, { cwd, stdio, env });
+}
+
 export function runMcpProxy({ name, command, args, cwd = process.cwd() }) {
   const { policy } = loadPolicy(cwd);
   const filter = createFilter({ name, policy, cwd });
-  const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'], shell: process.platform === 'win32', env: process.env });
+  const child = spawnMcpChild(command, args, { cwd, stdio: ['pipe', 'pipe', 'inherit'], env: process.env });
   child.on('error', (e) => { process.stderr.write(`agentwall: cannot start MCP server "${command}": ${e.message}\n`); process.exit(1); });
   process.stdin.on('data', lineSplitter((line) => {
     const { forward, reply } = filter.fromClient(line);

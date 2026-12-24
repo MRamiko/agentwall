@@ -3,10 +3,43 @@
   "version": "0.1.0",
   "description": "A runtime firewall for AI coding agents. Blocks skills and MCP servers that steal secrets, phone home or wreck your machine, before the command runs.",
   "type": "module",
-  "bin": { "agentwall": "bin/agentwall.js" },
-  "files": ["bin", "src", "skills", "demo", "README.md", "LICENSE"],
-  "scripts": { "test": "node --test", "demo": "node bin/agentwall.js demo" },
-  "engines": { "node": ">=18.17" },
-  "keywords": ["claude-code", "agent-security", "firewall", "mcp", "skills", "hooks", "secrets", "supply-chain", "prompt-injection"],
-  "license": "MIT"
+  "bin": {
+    "agentwall": "bin/agentwall.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "demo",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/agentwall.js demo"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "claude-code",
+    "agent-security",
+    "firewall",
+    "mcp",
+    "skills",
+    "hooks",
+    "secrets",
+    "supply-chain",
+    "prompt-injection"
+  ],
+  "license": "MIT",
+  "author": "Kimsang Silalahi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kim40404/agentwall.git"
+  },
+  "homepage": "https://github.com/kim40404/agentwall#readme",
+  "bugs": {
+    "url": "https://github.com/kim40404/agentwall/issues"
+  }
 }

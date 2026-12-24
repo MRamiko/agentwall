@@ -133,7 +133,7 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
         const f = path.join(cwd, POLICY_FILE);
         if (fs.existsSync(f)) { console.error(`${f} already exists`); return 2; }
         const starter = {
-          $schema: 'https://raw.githubusercontent.com/OWNER/agentwall/main/schema.json',
+          $schema: 'https://raw.githubusercontent.com/kim40404/agentwall/main/schema.json',
           mode: 'enforce',
           network: { allow: ['api.mycompany.com', '*.vercel.app'], unknownHost: 'ask' },
           secretFiles: 'deny',

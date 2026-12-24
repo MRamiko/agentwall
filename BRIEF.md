@@ -7,10 +7,11 @@
 
 | Hal | Status |
 |---|---|
-| Tes otomatis | ✅ 96/96 lulus (cloud Linux + komputer kamu) |
+| Tes otomatis | ✅ 96/96 lulus di Linux & Windows lokal (2026-12-24; spawn MCP proxy `.exe`/`.cmd` path berspasi diperbaiki & diuji) |
+| Uji CLI & latensi hook | ✅ `demo` (7 blocked · 2 ask · 3 allow, exit 0), `check "cat .env"` (BLOCK, exit 1), `hook` PreToolUse stdin→stdout median **53.2 ms** (< 80 ms target) pada 2026-12-24 |
 | Format hook Claude Code | ✅ dicocokkan dengan dokumentasi di dalam binary Claude Code asli (`permissionDecision: allow/deny/ask`, PostToolUse `decision: block`) |
-| Dites di sesi Claude Code sungguhan | ❌ belum (butuh login kamu) — **lakukan ini dulu sebelum launch** |
-| Windows / macOS | ⏳ CI sudah disiapkan, hasil muncul setelah push pertama |
+| Dites di sesi Claude Code sungguhan | ⚠️ CLI `hook` stdin/stdout terverifikasi (2026-12-24); uji interaktif dengan login Claude Code kamu tetap perlu dilakukan manual sebelum launch |
+| Windows / macOS | ✅ Windows lokal (Node v24.21.0) lulus 96/96 pada 2026-12-24; matrix CI Ubuntu/macOS/Windows siap jalan saat push |
 
 ## Arsitektur (peta file)
 

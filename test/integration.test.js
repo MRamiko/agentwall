@@ -178,6 +178,32 @@ test('MCP proxy end to end with a real stdio server process', async () => {
   assert.equal(replies.get(4).result.isError, true);
   assert.match(replies.get(4).result.content[0].text, /agentwall blocked/);
   assert.match(replies.get(5).result.content[0].text, /REDACTED/);
+
+  // Also works when the server command is a wrapper script (.cmd on Windows, .sh on POSIX) in a path with spaces
+  const spaceDir = path.join(cwd, 'dir with spaces');
+  fs.mkdirSync(spaceDir, { recursive: true });
+  const serverPath = path.join(ROOT, 'fixtures/fake-mcp-server.mjs');
+  const wrapper = process.platform === 'win32'
+    ? path.join(spaceDir, 'fake mcp.cmd')
+    : path.join(spaceDir, 'fake-mcp.sh');
+  if (process.platform === 'win32') {
+    fs.writeFileSync(wrapper, `@echo off\r\n"${process.execPath}" "${serverPath}" %*\r\n`);
+  } else {
+    fs.writeFileSync(wrapper, `#!/bin/sh\nexec "${process.execPath}" "${serverPath}" "$@"\n`, { mode: 0o755 });
+  }
+  const child2 = spawn(process.execPath, [BIN, 'mcp', '--name', 'fake', '--', wrapper], { cwd, stdio: ['pipe', 'pipe', 'inherit'] });
+  const got2 = await new Promise((resolve) => {
+    let b = '';
+    child2.stdout.on('data', (d) => {
+      b += d;
+      const nl = b.indexOf('\n');
+      if (nl >= 0) resolve(JSON.parse(b.slice(0, nl)));
+    });
+    child2.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 99, method: 'initialize', params: {} }) + '\n');
+  });
+  child2.stdin.end();
+  child2.kill();
+  assert.equal(got2.result.serverInfo.name, 'fake');
 });
 
 test('scan flags the demo malicious skill and passes a clean one', () => {
