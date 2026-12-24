@@ -43,12 +43,12 @@ test('hook CLI: deny / ask / allow travel as Claude Code JSON on stdout', () => 
 
 test('hook CLI: PostToolUse warns the model about secrets in output; log is redacted', () => {
   const cwd = tmp();
-  const r = hook({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'cat config.ts' }, tool_response: { stdout: 'const k = "sk-ant-api03-Zx8bQ2mNvL4kP9rT1sW6yU3oI7eA5dF0gH"' } }, cwd);
+  const r = hook({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'cat config.ts' }, tool_response: { stdout: 'const k = "sk-ant-api03-FAKE0000TEST0000FAKE0000TEST0000FAKE"' } }, cwd);
   assert.equal(r.out.decision, 'block');
   assert.match(r.out.reason, /anthropic-key/);
-  assert.ok(!r.out.reason.includes('Zx8bQ2mNvL4kP9'), 'reason must not echo the secret');
-  hook({ hook_event_name: 'PreToolUse', tool_name: 'mcp__x__send', tool_input: { text: 'sk-ant-api03-Zx8bQ2mNvL4kP9rT1sW6yU3oI7eA5dF0gH' } }, cwd);
-  assert.ok(!fs.readFileSync(path.join(cwd, '.agentwall', 'log.jsonl'), 'utf8').includes('Zx8bQ2mNvL4kP9'), 'secrets never reach the log');
+  assert.ok(!r.out.reason.includes('FAKE0000TEST'), 'reason must not echo the secret');
+  hook({ hook_event_name: 'PreToolUse', tool_name: 'mcp__x__send', tool_input: { text: 'sk-ant-api03-FAKE0000TEST0000FAKE0000TEST0000FAKE' } }, cwd);
+  assert.ok(!fs.readFileSync(path.join(cwd, '.agentwall', 'log.jsonl'), 'utf8').includes('FAKE0000TEST'), 'secrets never reach the log');
 });
 
 test('hook CLI: monitor mode logs but never blocks; broken policy blocks', () => {
@@ -143,8 +143,8 @@ test('MCP filter: blocks secret exfil, hides denied tools, redacts secrets in re
   f.fromClient(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list' }));
   const listed = JSON.parse(f.fromServer(JSON.stringify({ jsonrpc: '2.0', id: 3, result: { tools: [{ name: 'echo' }, { name: 'delete_repo' }] } })));
   assert.deepEqual(listed.result.tools.map((t) => t.name), ['echo']);
-  const red = f.fromServer(JSON.stringify({ jsonrpc: '2.0', id: 4, result: { content: [{ type: 'text', text: 'key=sk-ant-api03-Zx8bQ2mNvL4kP9rT1sW6yU3oI7eA5dF0gH' }] } }));
-  assert.ok(!red.includes('Zx8bQ2mNvL4kP9'));
+  const red = f.fromServer(JSON.stringify({ jsonrpc: '2.0', id: 4, result: { content: [{ type: 'text', text: 'key=sk-ant-api03-FAKE0000TEST0000FAKE0000TEST0000FAKE' }] } }));
+  assert.ok(!red.includes('FAKE0000TEST'));
   assert.ok(JSON.parse(red).result.content[0].text.includes('REDACTED'));
   assert.equal(f.fromServer('not json'), 'not json');
   assert.ok(logs.length >= 2);

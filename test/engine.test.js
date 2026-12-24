@@ -92,5 +92,5 @@ test('helpers', () => {
   assert.equal(findSecretValues('api_key: "your-api-key-here-0000"').length, 0);
   assert.ok(findSecretValues('api_key = "f3a9c2d8e1b7a6c5d4e3f2a1"').length);
   assert.equal(findSecretPaths('cat ./config/.env')[0].match, './config/.env');
-  assert.ok(!redactAll('token sk-ant-api03-Zx8bQ2mNvL4kP9rT1sW6yU3oI7eA5dF0gH').includes('Zx8bQ2mNvL4'));
+  assert.ok(!redactAll('token sk-ant-api03-FAKE0000TEST0000FAKE0000TEST0000FAKE').includes('FAKE0000TES'));
 });
