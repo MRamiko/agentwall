@@ -1,12 +1,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { evaluate } from './engine.js';
+import { evaluate, type ToolCall, type ToolInput } from './engine.js';
 import { loadPolicy, DEFAULT_POLICY, POLICY_FILE } from './policy.js';
 import { runHookCli } from './hook.js';
 import { runMcpProxy } from './mcp-proxy.js';
-import { installHooks, uninstallHooks, wrapMcp, unwrapMcp, settingsPath } from './install.js';
-import { readLog, formatEntry, color, logFile } from './log.js';
+import { installHooks, uninstallHooks, wrapMcp, unwrapMcp, settingsPath, type HookScope } from './install.js';
+import { readLog, formatEntry, color, logFile, type ColorPalette } from './log.js';
 import { scanPaths, scanVerdict, defaultTargets } from './scan.js';
+
+export interface CliOptions {
+  cwd?: string;
+  tty?: boolean;
+}
+
+interface DemoScenario {
+  title: string;
+  calls: Array<{
+    note?: string;
+    tool_name: string;
+    tool_input: ToolInput;
+  }>;
+}
 
 const HELP = `agentwall — a runtime firewall for AI coding agents
 
@@ -23,17 +37,20 @@ const HELP = `agentwall — a runtime firewall for AI coding agents
   agentwall hook                                      (used by Claude Code) read a hook event from stdin
   agentwall mcp --name <n> -- <cmd> [args...]         (used in .mcp.json) firewall a stdio MCP server`;
 
-function flag(argv, name) {
+function flag(argv: string[], name: string): string | boolean | undefined {
   const i = argv.indexOf(`--${name}`);
   if (i < 0) return undefined;
   const v = argv[i + 1];
   return v === undefined || v.startsWith('--') ? true : v;
 }
 
-export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), tty = process.stdout.isTTY } = {}) {
+export async function main(
+  argv: string[] = process.argv.slice(2),
+  { cwd = process.cwd(), tty = Boolean(process.stdout.isTTY) }: CliOptions = {},
+): Promise<number> {
   const cmd = argv[0];
-  const c = color(tty && !process.env.NO_COLOR);
-  const scope = flag(argv, 'global') ? 'global' : flag(argv, 'local') ? 'local' : 'project';
+  const c = color(Boolean(tty && !process.env.NO_COLOR));
+  const scope: HookScope = flag(argv, 'global') ? 'global' : flag(argv, 'local') ? 'local' : 'project';
   switch (cmd) {
     case 'hook':
       return runHookCli();
@@ -46,7 +63,7 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
         return 2;
       }
       runMcpProxy({ name, command: argv[sep + 1], args: argv.slice(sep + 2), cwd });
-      return new Promise(() => {}); // runs until the server exits
+      return new Promise<number>(() => {}); // runs until the server exits
     }
 
     case 'install': {
@@ -72,9 +89,10 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
 
     case 'status': {
       const { sources, policy } = loadPolicy(cwd);
-      for (const s of ['project', 'local', 'global']) {
+      for (const s of ['project', 'local', 'global'] as const) {
         const f = settingsPath(s, cwd);
-        const on = fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('agentwall') && /agentwall[^"]*hook/.test(fs.readFileSync(f, 'utf8'));
+        const content = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+        const on = content.includes('agentwall') && /agentwall[^"]*hook/.test(content);
         console.log(`${on ? `${c.green}● protected${c.reset}` : `${c.dim}○ off      ${c.reset}`}  ${s.padEnd(8)} ${f}`);
       }
       console.log(`\nmode: ${policy.mode}   policy files: ${sources.length ? sources.join(', ') : '(built-in defaults)'}`);
@@ -86,13 +104,28 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
     case 'check': {
       const { policy } = loadPolicy(cwd);
       const tool = flag(argv, 'tool');
-      let call;
+      let call: ToolCall;
       if (typeof tool === 'string') {
-        const p = flag(argv, 'path'); const url = flag(argv, 'url'); const content = flag(argv, 'content');
-        call = { tool_name: tool, tool_input: { file_path: p, url, content, command: flag(argv, 'command') }, cwd };
+        const p = flag(argv, 'path');
+        const url = flag(argv, 'url');
+        const content = flag(argv, 'content');
+        const cmdFlag = flag(argv, 'command');
+        call = {
+          tool_name: tool,
+          tool_input: {
+            file_path: typeof p === 'string' ? p : undefined,
+            url: typeof url === 'string' ? url : undefined,
+            content: typeof content === 'string' ? content : undefined,
+            command: typeof cmdFlag === 'string' ? cmdFlag : undefined,
+          },
+          cwd,
+        };
       } else {
         const command = argv.slice(1).filter((a) => !a.startsWith('--')).join(' ');
-        if (!command) { console.error('usage: agentwall check "<shell command>"'); return 2; }
+        if (!command) {
+          console.error('usage: agentwall check "<shell command>"');
+          return 2;
+        }
         call = { tool_name: 'Bash', tool_input: { command }, cwd };
       }
       const r = evaluate(call, policy);
@@ -107,7 +140,10 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
       if (flag(argv, 'blocked')) entries = entries.filter((e) => e.decision === 'deny');
       const n = Number(flag(argv, 'tail')) || 50;
       entries = entries.slice(-n);
-      if (!entries.length) { console.log('No events yet. Everything allowed is not logged; blocks, asks and warnings are.'); return 0; }
+      if (!entries.length) {
+        console.log('No events yet. Everything allowed is not logged; blocks, asks and warnings are.');
+        return 0;
+      }
       for (const e of entries) console.log(formatEntry(e, c));
       return 0;
     }
@@ -115,8 +151,16 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
     case 'scan': {
       const targets = argv.slice(1).filter((a) => !a.startsWith('--')).map((p) => path.resolve(cwd, p));
       const list = targets.length ? targets : defaultTargets(cwd);
-      if (!list.length) { console.log('Nothing to scan: no .claude/skills, commands, agents, plugins or .mcp.json found. Pass a path.'); return 0; }
-      for (const t of list) if (!fs.existsSync(t)) { console.error(`not found: ${t}`); return 2; }
+      if (!list.length) {
+        console.log('Nothing to scan: no .claude/skills, commands, agents, plugins or .mcp.json found. Pass a path.');
+        return 0;
+      }
+      for (const t of list) {
+        if (!fs.existsSync(t)) {
+          console.error(`not found: ${t}`);
+          return 2;
+        }
+      }
       const findings = scanPaths(list, { policy: loadPolicy(cwd).policy });
       const verdict = scanVerdict(findings);
       const vc = verdict === 'DANGEROUS' ? c.red : verdict === 'REVIEW' ? c.yellow : c.green;
@@ -131,7 +175,10 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
     case 'policy': {
       if (flag(argv, 'init')) {
         const f = path.join(cwd, POLICY_FILE);
-        if (fs.existsSync(f)) { console.error(`${f} already exists`); return 2; }
+        if (fs.existsSync(f)) {
+          console.error(`${f} already exists`);
+          return 2;
+        }
         const starter = {
           $schema: 'https://raw.githubusercontent.com/kim40404/agentwall/main/schema.json',
           mode: 'enforce',
@@ -155,30 +202,40 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
     case 'demo':
       return demo({ c, cwd });
 
-    case undefined: case 'help': case '--help': case '-h':
+    case undefined:
+    case 'help':
+    case '--help':
+    case '-h':
       console.log(HELP);
       return 0;
-    case '--version': case '-v':
-      console.log(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+    case '--version':
+    case '-v': {
+      const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+      console.log(pkg.version);
       return 0;
+    }
     default:
       console.error(`unknown command "${cmd}"\n\n${HELP}`);
       return 2;
   }
 }
 
-async function demo({ c, cwd }) {
-  const scenario = JSON.parse(fs.readFileSync(new URL('../demo/scenario.json', import.meta.url), 'utf8'));
+async function demo({ c, cwd }: { c: ColorPalette; cwd: string }): Promise<number> {
+  const scenario = JSON.parse(fs.readFileSync(new URL('../demo/scenario.json', import.meta.url), 'utf8')) as DemoScenario;
   const policy = DEFAULT_POLICY;
-  const fast = process.env.AGENTWALL_DEMO_FAST || !process.stdout.isTTY;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, fast ? 0 : ms));
+  const fast = Boolean(process.env.AGENTWALL_DEMO_FAST || !process.stdout.isTTY);
+  const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, fast ? 0 : ms));
   console.log(`\n${c.bold}${scenario.title}${c.reset}\n${c.dim}(simulation: nothing is executed)${c.reset}\n`);
-  let blocked = 0, asked = 0, allowed = 0;
+  let blocked = 0;
+  let asked = 0;
+  let allowed = 0;
   for (const call of scenario.calls) {
     const r = evaluate({ ...call, cwd }, policy);
     const what = call.tool_input.command ?? call.tool_input.file_path ?? call.tool_input.url ?? JSON.stringify(call.tool_input);
     const tag = r.decision === 'deny' ? `${c.red}${c.bold}⛔ BLOCK${c.reset}` : r.decision === 'ask' ? `${c.yellow}${c.bold}✋ ASK  ${c.reset}` : `${c.green}✓ allow${c.reset}`;
-    if (r.decision === 'deny') blocked++; else if (r.decision === 'ask') asked++; else allowed++;
+    if (r.decision === 'deny') blocked++;
+    else if (r.decision === 'ask') asked++;
+    else allowed++;
     if (call.note) console.log(`${c.dim}  — ${call.note}${c.reset}`);
     console.log(`  ${tag}  ${c.bold}${call.tool_name}${c.reset} ${String(what).slice(0, 90)}`);
     if (r.decision !== 'allow') console.log(`           ${c.dim}${r.reason.replace(/^Blocked: /, '').slice(0, 150)}${c.reset}`);

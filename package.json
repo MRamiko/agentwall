@@ -3,19 +3,32 @@
   "version": "0.1.0",
   "description": "A runtime firewall for AI coding agents. Blocks skills and MCP servers that steal secrets, phone home or wreck your machine, before the command runs.",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "agentwall": "bin/agentwall.js"
   },
   "files": [
     "bin",
-    "src",
+    "dist",
     "skills",
     "demo",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
     "test": "node --test",
+    "prepack": "npm run build",
     "demo": "node bin/agentwall.js demo"
   },
   "engines": {
@@ -30,7 +43,8 @@
     "hooks",
     "secrets",
     "supply-chain",
-    "prompt-injection"
+    "prompt-injection",
+    "typescript"
   ],
   "license": "MIT",
   "author": "Kimsang Silalahi",
@@ -41,5 +55,9 @@
   "homepage": "https://github.com/kim40404/agentwall#readme",
   "bugs": {
     "url": "https://github.com/kim40404/agentwall/issues"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.80",
+    "typescript": "^5.8.3"
   }
 }

@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { installHooks, uninstallHooks, wrapMcp, unwrapMcp, splitCommand, agentwallCommand } from '../src/install.js';
-import { createFilter } from '../src/mcp-proxy.js';
-import { DEFAULT_POLICY } from '../src/policy.js';
-import { readLog } from '../src/log.js';
-import { scanPaths, scanVerdict } from '../src/scan.js';
+import { installHooks, uninstallHooks, wrapMcp, unwrapMcp, splitCommand, agentwallCommand } from '../dist/install.js';
+import { createFilter } from '../dist/mcp-proxy.js';
+import { DEFAULT_POLICY } from '../dist/policy.js';
+import { readLog } from '../dist/log.js';
+import { scanPaths, scanVerdict } from '../dist/scan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BIN = path.join(ROOT, 'bin', 'agentwall.js');

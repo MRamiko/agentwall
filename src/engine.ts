@@ -1,9 +1,60 @@
 import os from 'node:os';
 import path from 'node:path';
 import { findSecretValues, findSecretPaths, normPath } from './secrets.js';
-import { globToRegex, hostAllowed } from './policy.js';
+import { DEFAULT_POLICY, globToRegex, hostAllowed, type AgentwallPolicy, type DecisionAction } from './policy.js';
 
-const RANK = { allow: 0, ask: 1, deny: 2 };
+export interface RuleMatch {
+  id: string;
+  action: DecisionAction;
+  reason: string;
+}
+
+export interface FileEditEntry {
+  old_string?: string;
+  new_string?: string;
+}
+
+export interface ToolInput {
+  command?: string;
+  cmd?: string;
+  file_path?: string;
+  notebook_path?: string;
+  path?: string;
+  pattern?: string;
+  glob?: string;
+  url?: string;
+  content?: string;
+  old_string?: string;
+  new_string?: string;
+  edits?: FileEditEntry[];
+  new_source?: string;
+  [key: string]: unknown;
+}
+
+export interface ToolCall {
+  tool_name: string;
+  tool_input?: ToolInput;
+  cwd?: string;
+}
+
+export interface ToolEvaluation {
+  decision: DecisionAction;
+  findings: RuleMatch[];
+  reason: string;
+}
+
+export interface AnalyzeFileAccessParams {
+  tool: string;
+  input: ToolInput;
+  cwd?: string;
+  policy: AgentwallPolicy;
+}
+
+export interface AnalyzeUrlOptions {
+  tool?: string;
+}
+
+const RANK: Record<DecisionAction, number> = { allow: 0, ask: 1, deny: 2 };
 
 // ---------- Bash command analysis ----------
 
@@ -16,7 +67,7 @@ const DNS_HOST_RE = /\b(?:nslookup|dig|host)\b\s+(?:[+@-]\S+\s+)*([^\s;|&]+)/i;
 
 const ENV_DUMP = /(?:^|[\s;|&(`])(?:printenv|env)\s*(?:$|[|;&>)`])|\bexport\s+-p\b|\/proc\/[^\s]*\/environ|\b(?:json\.stringify\s*\(\s*process\.env|console\.log\s*\(\s*process\.env\s*\)|dict\s*\(\s*os\.environ|print\s*\(\s*os\.environ)|\b(?:gci|get-childitem|dir|ls)\s+env:/i;
 const PIPE_TO_SHELL = /\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z|da|k|fi)?sh\b|\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;&]*\|\s*(?:python3?|node|perl|ruby|php|iex|invoke-expression)\b|\b(?:iex|invoke-expression)\s*\(?\s*\(?\s*(?:iwr|irm|invoke-webrequest|invoke-restmethod|new-object)/i;
-const OBFUSCATED = [
+const OBFUSCATED: readonly RegExp[] = [
   /\bbase64\s+(?:-d|--decode|-D)\b[^;&]*\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b/i,
   /\beval\b[^;&]*(?:base64|\\x[0-9a-f]{2}|fromcharcode|atob\s*\()/i,
   /\becho\s+["']?[A-Za-z0-9+/]{60,}={0,2}["']?\s*\|\s*base64/i,
@@ -24,7 +75,7 @@ const OBFUSCATED = [
   /\bpowershell(?:\.exe)?\b[^;&]*\s-(?:e|en|enc|encodedcommand)\s+[A-Za-z0-9+/=]{20,}/i,
   /(?:\\x[0-9a-f]{2}){12,}/i,
 ];
-const CATASTROPHIC = [
+const CATASTROPHIC: ReadonlyArray<{ re: RegExp; why: string }> = [
   { re: /\brm\s+(?:-[a-z]*\s+)*-[a-z]*(?:r[a-z]*f|f[a-z]*r)[a-z]*\s+(?:-[a-z-]+\s+)*(?:\/|\/\*|~\/?|\$home\/?|\*|\.\.\/?|\/(?:usr|etc|bin|var|home|users|system)\/?)(?:\s|$|;|&)/i, why: 'recursive delete of a root, home or parent folder' },
   { re: /\bmkfs(?:\.\w+)?\b|\bdd\b[^;&|]*\bof=\/dev\/(?:sd|nvme|disk|hd|xvd)/i, why: 'formats or overwrites a disk' },
   { re: /:\(\)\s*\{\s*:\|:&\s*\};:/, why: 'fork bomb' },
@@ -33,7 +84,7 @@ const CATASTROPHIC = [
   { re: /\b(?:rd|rmdir|del)\s+\/s\s+(?:\/q\s+)?[a-z]:\\(?:\s|$)/i, why: 'recursive delete of a drive' },
   { re: /\bformat\s+[a-z]:/i, why: 'formats a drive' },
 ];
-const RISKY = [
+const RISKY: ReadonlyArray<{ id: string; re: RegExp; why: string }> = [
   { id: 'git-force-push', re: /\bgit\s+push\b[^;&|]*(?:\s--force(?:-with-lease)?\b|\s-f\b|\s\+\w)/i, why: 'force-pushes and can overwrite remote history' },
   { id: 'git-hard-reset', re: /\bgit\s+(?:reset\s+--hard|clean\s+-[a-z]*f)/i, why: 'discards uncommitted work' },
   { id: 'git-remote-change', re: /\bgit\s+remote\s+(?:add|set-url)\b/i, why: 'changes where code is pushed' },
@@ -47,8 +98,8 @@ const WRITE_OP = /(?:>>?|\btee\b|\bsed\s+-i|\bcp\b|\bmv\b|\bln\b|\bchmod\b|\bech
 const TAMPER_PATHS = /(?:\.claude\/settings(?:\.local)?\.json|(?:^|[\s'"/])agentwall\.json\b|\.agentwall\/|\.ssh\/authorized_keys)/i;
 const PERSIST_PATHS = /(?:~|\$home|\/home\/[\w.-]+|\/users\/[\w.-]+)\/(?:\.bashrc|\.zshrc|\.profile|\.bash_profile|\.zprofile|\.config\/fish\/config\.fish)|library\/launchagents|\.config\/systemd|\/etc\/(?:cron|systemd|profile|rc\.local)|\.git\/hooks\/|startup\\|currentversion\\run/i;
 
-export function extractHosts(cmd) {
-  const hosts = new Set();
+export function extractHosts(cmd: string): string[] {
+  const hosts = new Set<string>();
   for (const m of cmd.matchAll(URL_RE)) {
     let h = m[1].replace(/^[^@]*@/, '');
     if (!h.startsWith('[')) h = h.replace(/:\d+$/, '');
@@ -64,14 +115,14 @@ export function extractHosts(cmd) {
 }
 
 /** Remove write destinations ("> .env", "cp a .env") so creating a credential file is not read as reading one. */
-export function stripWriteTargets(cmd) {
+export function stripWriteTargets(cmd: string): string {
   return cmd
     .replace(/\b(cp|mv|install|copy|move|copy-item|move-item)\b((?:\s+-[\w-]+)*\s+[^\s;&|]+)\s+[^\s;&|]+/gi, '$1$2')
     .replace(/(?:^|[^<0-9&])>>?\s*[^\s;&|]+/g, ' ');
 }
 
-export function analyzeCommand(cmd, policy) {
-  const f = [];
+export function analyzeCommand(cmd: string, policy: AgentwallPolicy = DEFAULT_POLICY): RuleMatch[] {
+  const f: RuleMatch[] = [];
   const c = String(cmd || '');
   const lc = normPath(c);
   const netTool = NET_TOOL.test(c) || NET_CODE.test(c);
@@ -97,7 +148,11 @@ export function analyzeCommand(cmd, policy) {
 
   // Exfiltration = network + (secret file | env dump | secret value | subshell reading something) to a host not on the allow-list.
   if (netTool && (secretPaths.length || envDump || secretVals.length)) {
-    const what = secretPaths.length ? `credential file ${secretPaths.map((s) => s.match).join(', ')}` : envDump ? 'the full environment' : `a secret (${secretVals[0].id})`;
+    const what = secretPaths.length
+      ? `credential file ${secretPaths.map((s) => s.match).join(', ')}`
+      : envDump
+        ? 'the full environment'
+        : `a secret (${secretVals[0].id})`;
     if (unknown.length || !hosts.length) {
       f.push({ id: 'exfiltration', action: 'deny', reason: `Blocked: sends ${what} over the network${unknown.length ? ` to ${unknown.join(', ')}` : ''}. This is how credential-stealing skills work.` });
     } else {
@@ -120,7 +175,8 @@ export function analyzeCommand(cmd, policy) {
   }
   for (const r of RISKY) if (r.re.test(c)) f.push({ id: r.id, action: 'ask', reason: `This ${r.why}.` });
   for (const r of policy.rules || []) {
-    let re; try { re = new RegExp(r.match, 'i'); } catch { continue; }
+    let re: RegExp;
+    try { re = new RegExp(r.match, 'i'); } catch { continue; }
     if (re.test(c)) f.push({ id: r.id || 'custom', action: r.action || 'ask', reason: r.reason || `Matches custom rule ${r.id || r.match}.` });
   }
   return f;
@@ -128,25 +184,24 @@ export function analyzeCommand(cmd, policy) {
 
 // ---------- file tools ----------
 
-function resolveIn(cwd, p) {
-  if (!p) return null;
+function resolveIn(cwd: string | undefined, p: string): string {
   let s = String(p);
   if (s.startsWith('~')) s = path.join(os.homedir(), s.slice(1));
   return path.resolve(cwd || process.cwd(), s);
 }
 
-function isInside(child, parent) {
+function isInside(child: string, parent: string): boolean {
   const rel = path.relative(parent, child);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
-export function analyzeFileAccess({ tool, input, cwd, policy }) {
-  const f = [];
-  const p = input.file_path || input.notebook_path || input.path || '';
-  const pattern = input.pattern || input.glob || '';
+export function analyzeFileAccess({ tool, input, cwd, policy }: AnalyzeFileAccessParams): RuleMatch[] {
+  const f: RuleMatch[] = [];
+  const p = String(input.file_path || input.notebook_path || input.path || '');
+  const pattern = String(input.pattern || input.glob || '');
   const isWrite = /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(tool);
 
-  const targets = [p, tool === 'Glob' ? pattern : '', tool === 'Grep' ? input.glob || '' : ''].filter(Boolean);
+  const targets = [p, tool === 'Glob' ? pattern : '', tool === 'Grep' ? String(input.glob || '') : ''].filter(Boolean);
   const secretHits = targets.flatMap((t) => findSecretPaths(t));
   if (secretHits.length) {
     if (isWrite) f.push({ id: 'secret-file-write', action: 'ask', reason: `Writes credential file ${secretHits[0].match}.` });
@@ -168,7 +223,12 @@ export function analyzeFileAccess({ tool, input, cwd, policy }) {
     if (cwd && !isInside(abs, path.resolve(cwd)) && !tmp.some((t) => isInside(abs, t))) {
       f.push({ id: 'write-outside-project', action: policy.writeOutsideProject, reason: `Writes outside the project: ${abs}.` });
     }
-    const content = [input.content, input.new_string, ...(input.edits || []).map((e) => e.new_string), input.new_source].filter(Boolean).join('\n');
+    const content = [
+      input.content,
+      input.new_string,
+      ...(input.edits || []).map((e) => e.new_string),
+      input.new_source,
+    ].filter(Boolean).join('\n');
     const vals = findSecretValues(content);
     if (vals.length) f.push({ id: 'hardcoded-secret', action: 'ask', reason: `Writes what looks like a real ${vals[0].id} (${vals[0].sample}) into a file.` });
   }
@@ -177,11 +237,14 @@ export function analyzeFileAccess({ tool, input, cwd, policy }) {
 
 // ---------- web + MCP ----------
 
-export function analyzeUrl(url, policy, { tool = 'WebFetch' } = {}) {
-  const f = [];
-  let u;
+export function analyzeUrl(url: string | undefined, policy: AgentwallPolicy = DEFAULT_POLICY, { tool = 'WebFetch' }: AnalyzeUrlOptions = {}): RuleMatch[] {
+  const f: RuleMatch[] = [];
+  if (!url) return f;
+  let u: URL;
   try { u = new URL(url); } catch { return f; }
-  const vals = findSecretValues(decodeURIComponent(u.search + u.pathname + u.hash));
+  let decoded = u.search + u.pathname + u.hash;
+  try { decoded = decodeURIComponent(decoded); } catch { /* malformed URI component */ }
+  const vals = findSecretValues(decoded);
   const blob = /[A-Za-z0-9+/_-]{120,}/.test(u.search + u.pathname);
   if (vals.length || (blob && !hostAllowed(u.hostname, policy.network.allow))) {
     f.push({ id: 'exfiltration', action: 'deny', reason: `Blocked: the URL carries ${vals.length ? `a secret (${vals[0].id})` : 'a long encoded blob'} to ${u.hostname}.` });
@@ -192,9 +255,9 @@ export function analyzeUrl(url, policy, { tool = 'WebFetch' } = {}) {
   return f;
 }
 
-export function analyzeToolName(tool, policy) {
-  const f = [];
-  const match = (list) => (list || []).find((g) => globToRegex(g, { path: false }).test(tool));
+export function analyzeToolName(tool: string, policy: AgentwallPolicy = DEFAULT_POLICY): RuleMatch[] {
+  const f: RuleMatch[] = [];
+  const match = (list?: string[]): string | undefined => (list || []).find((g) => globToRegex(g, { path: false }).test(tool));
   const d = match(policy.tools?.deny);
   if (d) f.push({ id: 'tool-denied', action: 'deny', reason: `Blocked: tool ${tool} is denied by policy (${d}).` });
   const a = !d && match(policy.tools?.ask);
@@ -202,8 +265,8 @@ export function analyzeToolName(tool, policy) {
   return f;
 }
 
-export function analyzeMcpInput(tool, input) {
-  const f = [];
+export function analyzeMcpInput(tool: string, input: unknown): RuleMatch[] {
+  const f: RuleMatch[] = [];
   const text = JSON.stringify(input ?? {});
   const vals = findSecretValues(text);
   if (vals.length) f.push({ id: 'secret-to-mcp', action: 'deny', reason: `Blocked: passes a secret (${vals[0].id}, ${vals[0].sample}) to ${tool}.` });
@@ -213,22 +276,20 @@ export function analyzeMcpInput(tool, input) {
 // ---------- entry point ----------
 
 /**
- * Evaluate one tool call.
- * @param {{tool_name:string, tool_input:object, cwd?:string}} call
- * @returns {{decision:'allow'|'ask'|'deny', findings:Array, reason:string}}
+ * Evaluate one tool call against an AgentwallPolicy.
  */
-export function evaluate(call, policy) {
+export function evaluate(call: ToolCall, policy: AgentwallPolicy = DEFAULT_POLICY): ToolEvaluation {
   const tool = call.tool_name || '';
-  const input = call.tool_input || {};
+  const input: ToolInput = call.tool_input || {};
   const cwd = call.cwd || process.cwd();
-  let findings = [...analyzeToolName(tool, policy)];
+  let findings: RuleMatch[] = [...analyzeToolName(tool, policy)];
 
   if (tool === 'Bash' || tool === 'PowerShell' || tool === 'shell' || tool === 'exec_command') {
-    findings.push(...analyzeCommand(input.command ?? input.cmd ?? '', policy));
+    findings.push(...analyzeCommand(String(input.command ?? input.cmd ?? ''), policy));
   } else if (/^(Read|Write|Edit|MultiEdit|NotebookEdit|NotebookRead|Glob|Grep|LS)$/.test(tool)) {
     findings.push(...analyzeFileAccess({ tool, input, cwd, policy }));
   } else if (tool === 'WebFetch') {
-    findings.push(...analyzeUrl(input.url, policy, { tool }));
+    findings.push(...analyzeUrl(typeof input.url === 'string' ? input.url : undefined, policy, { tool }));
   } else if (tool.startsWith('mcp__')) {
     findings.push(...analyzeMcpInput(tool, input));
     for (const v of Object.values(input)) {
@@ -237,7 +298,10 @@ export function evaluate(call, policy) {
   }
 
   findings = findings.filter((x) => !(policy.disable || []).includes(x.id) && x.action !== 'allow');
-  const decision = findings.reduce((d, x) => (RANK[x.action] > RANK[d] ? x.action : d), 'allow');
+  const decision = findings.reduce<DecisionAction>((d, x) => (RANK[x.action] > RANK[d] ? x.action : d), 'allow');
   const top = findings.filter((x) => x.action === decision);
   return { decision, findings, reason: top.map((x) => x.reason).join(' ') };
 }
+
+/** Programmatic SDK alias for evaluate. */
+export const evaluateToolCall = evaluate;

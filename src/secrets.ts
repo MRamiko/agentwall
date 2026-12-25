@@ -1,6 +1,21 @@
 /** Detect secret VALUES (keys, tokens) and secret FILE references in text. */
 
-export const SECRET_VALUE_PATTERNS = [
+export interface SecretPattern {
+  readonly id: string;
+  readonly re: RegExp;
+}
+
+export interface SecretValueMatch {
+  id: string;
+  sample: string;
+}
+
+export interface SecretPathMatch {
+  id: string;
+  match: string;
+}
+
+export const SECRET_VALUE_PATTERNS: readonly SecretPattern[] = [
   { id: 'aws-access-key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
   { id: 'github-token', re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})\b/ },
   { id: 'anthropic-key', re: /\bsk-ant-[A-Za-z0-9_-]{20,}/ },
@@ -16,7 +31,7 @@ export const SECRET_VALUE_PATTERNS = [
 ];
 
 /** Files that hold credentials. Matched against normalized (forward-slash, lower-case) paths. */
-export const SECRET_PATH_PATTERNS = [
+export const SECRET_PATH_PATTERNS: readonly SecretPattern[] = [
   { id: 'dotenv', re: /(^|[\s'"=@<>(/:])\.env(?:\.(?!example\b|sample\b|template\b|dist\b|defaults?\b)[\w-]+)?(?=$|[\s'")|;&>*]|\/?$)/ },
   { id: 'ssh-key', re: /(^|[\s'"=@<>(/])(?:id_(?:rsa|ed25519|ecdsa|dsa)(?!\.pub)\b|\.ssh(?:\/(?!known_hosts|config\b|[\w.-]+\.pub\b)|(?=$|[\s'")|;&])))/ },
   { id: 'aws-credentials', re: /\.aws\/(?:credentials|config)\b/ },
@@ -30,13 +45,13 @@ export const SECRET_PATH_PATTERNS = [
   { id: 'macos-keychain', re: /\bsecurity\s+(?:find-(?:generic|internet)-password|dump-keychain)\b/ },
 ];
 
-export function normPath(p) {
+export function normPath(p: string | null | undefined): string {
   return String(p || '').replace(/\\/g, '/').toLowerCase();
 }
 
-export function findSecretValues(text) {
+export function findSecretValues(text: string | null | undefined): SecretValueMatch[] {
   const s = String(text || '');
-  const out = [];
+  const out: SecretValueMatch[] = [];
   for (const { id, re } of SECRET_VALUE_PATTERNS) {
     const m = s.match(re);
     if (m) out.push({ id, sample: redact(m[0]) });
@@ -44,33 +59,35 @@ export function findSecretValues(text) {
   return out;
 }
 
-export function findSecretPaths(text) {
-  const s = normPath(text);
-  const out = [];
+export function findSecretPaths(text: string | null | undefined): SecretPathMatch[] {
+  const raw = String(text || '');
+  const s = normPath(raw);
+  const out: SecretPathMatch[] = [];
   for (const { id, re } of SECRET_PATH_PATTERNS) {
     const m = re.exec(s);
-    if (m) out.push({ id, match: tokenAt(String(text), m.index + m[0].length - 1) });
+    if (m) out.push({ id, match: tokenAt(raw, m.index + m[0].length - 1) });
   }
   return out;
 }
 
 /** The whitespace/quote-delimited word of the original text around position i. */
-function tokenAt(text, i) {
+function tokenAt(text: string, i: number): string {
   const stop = /[\s'"=@<>(),;|&]/;
-  let a = i, b = i;
+  let a = i;
+  let b = i;
   while (a > 0 && !stop.test(text[a - 1])) a--;
   while (b < text.length && !stop.test(text[b])) b++;
   return text.slice(a, b) || text.trim().slice(0, 60);
 }
 
-export function redact(v) {
+export function redact(v: string): string {
   const s = String(v);
   if (s.length <= 10) return '***';
   return `${s.slice(0, 6)}…${s.slice(-2)} (${s.length} chars)`;
 }
 
-/** Replace every secret value in text with a redacted marker (used before writing logs). */
-export function redactAll(text) {
+/** Replace every secret value in text with a redacted marker (used before writing logs and MCP responses). */
+export function redactAll(text: string | null | undefined): string {
   let s = String(text ?? '');
   for (const { re } of SECRET_VALUE_PATTERNS) {
     const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
@@ -78,3 +95,6 @@ export function redactAll(text) {
   }
   return s;
 }
+
+/** Programmatic SDK alias for redactAll. */
+export const redactSecrets = redactAll;
