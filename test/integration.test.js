@@ -232,3 +232,42 @@ test('CLI: check exit codes, demo and scan run', () => {
   assert.equal(run('scan', path.join(ROOT, 'demo')).status, 1);
   assert.equal(run('nope').status, 2);
 });
+
+function findWorkingPython() {
+  for (const candidate of ['python', 'python3']) {
+    const probe = spawnSync(candidate, ['--version'], { encoding: 'utf8', windowsHide: true });
+    if (!probe.error && probe.status === 0 && /Python\s+3\./i.test(`${probe.stdout}${probe.stderr}`)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+test('Python runtime guard: --self-test passes exfiltration, secret-file, base64, redaction and decorator checks', (t) => {
+  const guardPath = path.join(ROOT, 'python', 'agentwall_guard.py');
+  assert.ok(fs.existsSync(guardPath), 'python/agentwall_guard.py must exist');
+  const py = findWorkingPython();
+  if (!py) {
+    t.skip('No working Python 3 interpreter found on PATH');
+    return;
+  }
+  const r = spawnSync(py, [guardPath, '--self-test'], { encoding: 'utf8', cwd: ROOT, windowsHide: true });
+  assert.equal(r.status, 0, `Python self-test failed (${py}): ${r.stderr || r.stdout}`);
+  assert.match(r.stdout, /agentwall_guard self-test: PASS/);
+});
+
+test('Shell CI gate script: exists with valid POSIX/Bash structure and required CLI flags', () => {
+  const scriptPath = path.join(ROOT, 'scripts', 'ci-skill-gate.sh');
+  assert.ok(fs.existsSync(scriptPath), 'scripts/ci-skill-gate.sh must exist');
+  const src = fs.readFileSync(scriptPath, 'utf8');
+  assert.ok(!src.includes('\r'), 'scripts/ci-skill-gate.sh must use LF line endings');
+  assert.ok(src.startsWith('#!/usr/bin/env bash\n'), 'must start with bash shebang');
+  assert.match(src, /set -euo pipefail/);
+  for (const token of ['--strict', '--path', '--policy', 'scan', 'check', 'agentwall CI Gate Summary']) {
+    assert.ok(src.includes(token), `expected ${token} in ci-skill-gate.sh`);
+  }
+  if (process.platform !== 'win32') {
+    const syntax = spawnSync('bash', ['-n', scriptPath], { encoding: 'utf8' });
+    assert.equal(syntax.status, 0, syntax.stderr);
+  }
+});

@@ -1,0 +1,49 @@
+name: Feature, Security Rule, or Agent Adapter Request
+description: Propose a new agent/IDE hook adapter, detection rule, secret pattern, or policy capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: request_type
+    attributes:
+      label: Proposal Type
+      options:
+        - New Agent / IDE Hook Adapter (Cursor, Codex CLI, Windsurf, Gemini CLI, Python framework)
+        - New Runtime Security Rule or Secret Detector
+        - Static Skill Scanner Detection (`agentwall scan`)
+        - Policy / Configuration Enhancement (`agentwall.json`)
+        - CLI / CI Gate / Developer Experience Improvement
+    validations:
+      required: true
+
+  - type: input
+    id: target_host
+    attributes:
+      label: Target Agent, Framework, or Surface
+      description: Which coding agent, MCP client, or Python framework does this apply to?
+      placeholder: "e.g., Cursor beforeShellExecution hook, Codex CLI, LangGraph, all Bash tools"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Threat Scenario or Developer Problem
+      description: Describe the attack vector, leak scenario, or workflow friction this proposal addresses.
+      placeholder: "Explain what an untrusted skill, prompt injection, or MCP tool can currently do and why intercepting it matters."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior & False-Positive Considerations
+      description: Include concrete examples of calls that SHOULD trigger (`deny` or `ask`) and benign developer calls that MUST remain `allow`.
+      placeholder: |
+        Should DENY / ASK:
+        - ...
+
+        Must stay ALLOW:
+        - ...
+    validations:
+      required: true

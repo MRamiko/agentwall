@@ -1,5 +1,7 @@
 node_modules/
 dist/
 .agentwall/
+__pycache__/
+*.py[cod]
 *.har
 .env
