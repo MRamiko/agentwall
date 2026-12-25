@@ -8,6 +8,8 @@ Third-party skills, slash commands, and MCP servers execute with *your* OS user,
 `agentwall` intercepts every tool call **before execution**—blocking credential exfiltration, obfuscated shell payloads, config tampering, and secret leakage in sub-55 ms with zero runtime dependencies.
 
 [![CI](https://github.com/kim40404/agentwall/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/agentwall/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/agentwall-cli?color=cb3837&logo=npm)](https://www.npmjs.com/package/agentwall-cli)
+[![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#agentwall)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Python Guard](https://img.shields.io/badge/Python%20Guard-3.9%2B-3776AB?logo=python&logoColor=white)
 ![Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
