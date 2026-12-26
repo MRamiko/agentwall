@@ -10,6 +10,7 @@ Third-party skills, slash commands, and MCP servers execute with *your* OS user,
 [![CI](https://github.com/kim40404/agentwall/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/agentwall/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/kim40404/agentwall/badge)](https://scorecard.dev/viewer/?uri=github.com/kim40404/agentwall)
 [![npm version](https://img.shields.io/npm/v/agentwall-cli?color=cb3837&logo=npm)](https://www.npmjs.com/package/agentwall-cli)
+[![agentwall MCP server](https://glama.ai/mcp/servers/kim40404/agentwall/badges/score.svg)](https://glama.ai/mcp/servers/kim40404/agentwall)
 [![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#agentwall)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Python Guard](https://img.shields.io/badge/Python%20Guard-3.9%2B-3776AB?logo=python&logoColor=white)
@@ -655,6 +656,15 @@ Requirements: **Node.js ≥ 18.17** (and optional **Python ≥ 3.9** for `python
 - [ ] Honeytoken canary keys (`agentwall canary`) that trip high-priority alerts on any read or egress attempt
 - [ ] Per-skill capability manifests (e.g., scoping an individual skill to read-only `src/` with zero network egress)
 - [ ] Shareable, signed organization rule packs (`agentwall policy extends @org/security-baseline`)
+
+---
+
+## Try it on Glama
+
+The `agentwall` MCP server is listed on [Glama](https://glama.ai/mcp/servers/kim40404/agentwall), where you can:
+
+- browse the server's tools and check its quality score
+- test the server online using [MCP Inspector](https://glama.ai/mcp/inspector) before installing anything
 
 ---
 
