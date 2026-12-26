@@ -86,6 +86,26 @@ export {
 } from './mcp-proxy.js';
 
 export {
+  SUPPORTED_MCP_PROTOCOLS,
+  MCP_SERVER_TOOLS,
+  handleMcpServerMessage,
+  runMcpServer,
+  type SupportedMcpProtocol,
+  type McpServerOptions,
+  type McpToolDefinition,
+  type FirewallRuleDescriptor,
+} from './mcp-server.js';
+
+export {
+  WIZARD_MENU_LINES,
+  buildWizardCheckCall,
+  runDemo,
+  runWizard,
+  type WizardOptions,
+  type RunDemoOptions,
+} from './wizard.js';
+
+export {
   agentwallCommand,
   settingsPath,
   installHooks,

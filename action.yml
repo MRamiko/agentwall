@@ -1,0 +1,76 @@
+name: "Agentwall — AI Skill & MCP Security Gate"
+author: "Kimsang Silalahi"
+description: "Scan Claude Code skills, prompts, and MCP configs for credential exfiltration, prompt injection, and secret leaks in CI."
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  path:
+    description: "Directory or file path to scan for malicious skills, prompt injections, and unsafe MCP configs."
+    required: false
+    default: "."
+  command:
+    description: "Optional single shell command to dry-run against the agentwall firewall policy."
+    required: false
+    default: ""
+  python-guard:
+    description: "Set to 'true' to also verify the standalone Python runtime guard self-test suite."
+    required: false
+    default: "false"
+
+outputs:
+  status:
+    description: "Security gate outcome ('passed' or 'blocked')."
+    value: ${{ steps.gate.outputs.status }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: gate
+      name: Run Agentwall Security Gate
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_PYTHON_GUARD: ${{ inputs.python-guard }}
+        ACTION_DIR: ${{ github.action_path }}
+        NO_COLOR: "1"
+      run: |
+        set -euo pipefail
+        FAILED=0
+
+        echo "🛡️ Running agentwall static security scan on: ${INPUT_PATH}"
+        if ! npx --yes agentwall-cli scan "${INPUT_PATH}"; then
+          FAILED=1
+        fi
+
+        if [[ -n "${INPUT_COMMAND}" ]]; then
+          echo "🛡️ Checking command against agentwall policy: ${INPUT_COMMAND}"
+          if ! npx --yes agentwall-cli check "${INPUT_COMMAND}"; then
+            FAILED=1
+          fi
+        fi
+
+        if [[ "${INPUT_PYTHON_GUARD}" == "true" ]]; then
+          echo "🛡️ Running Python runtime guard verification..."
+          PY_BIN=""
+          if command -v python3 >/dev/null 2>&1; then
+            PY_BIN="python3"
+          elif command -v python >/dev/null 2>&1; then
+            PY_BIN="python"
+          fi
+          if [[ -z "${PY_BIN}" ]]; then
+            echo "ERROR: Python 3 interpreter not found on PATH." >&2
+            FAILED=1
+          elif ! "${PY_BIN}" "${ACTION_DIR}/python/agentwall_guard.py" --self-test; then
+            FAILED=1
+          fi
+        fi
+
+        if [[ "${FAILED}" -ne 0 ]]; then
+          echo "status=blocked" >> "${GITHUB_OUTPUT}"
+          exit 1
+        fi
+
+        echo "status=passed" >> "${GITHUB_OUTPUT}"

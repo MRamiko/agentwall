@@ -8,13 +8,14 @@ Third-party skills, slash commands, and MCP servers execute with *your* OS user,
 `agentwall` intercepts every tool call **before execution**—blocking credential exfiltration, obfuscated shell payloads, config tampering, and secret leakage in sub-55 ms with zero runtime dependencies.
 
 [![CI](https://github.com/kim40404/agentwall/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/agentwall/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/kim40404/agentwall/badge)](https://scorecard.dev/viewer/?uri=github.com/kim40404/agentwall)
 [![npm version](https://img.shields.io/npm/v/agentwall-cli?color=cb3837&logo=npm)](https://www.npmjs.com/package/agentwall-cli)
 [![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#agentwall)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Python Guard](https://img.shields.io/badge/Python%20Guard-3.9%2B-3776AB?logo=python&logoColor=white)
 ![Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
 ![Node](https://img.shields.io/badge/node-%3E%3D18.17-339933?logo=node.js&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-99%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-104%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
 ```bash
@@ -50,9 +51,58 @@ When you install a community AI skill, custom slash command, or MCP plugin—or 
 
 ---
 
+## Zero-Code Quickstart (For Prompt Engineers, Vibe Coders & Beginners)
+
+No config files, code changes, or CLI flags required—pick whichever takes 10 seconds in your workflow:
+
+### 1. Copy-Paste 1 Prompt (Claude Code / Cursor / Windsurf / Antigravity)
+Paste this directly into your AI coding assistant:
+
+> *"Run `npx -y agentwall-cli install` to enable runtime firewall protection on this project, then run `npx -y agentwall-cli scan` to check our skills and `.mcp.json` for hidden prompt injections or secret leaks, and summarize the results in plain English."*
+
+### 2. 1-Line Chat Plugin (Built-in MCP Server)
+Give your AI assistant 4 on-demand security tools (`agentwall_check_command`, `agentwall_scan_directory`, `agentwall_redact_secrets`, `agentwall_list_rules`):
+
+```bash
+claude mcp add agentwall -- npx -y agentwall-cli mcp
+```
+
+Or drop into `claude_desktop_config.json` / `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "agentwall": {
+      "command": "npx",
+      "args": ["-y", "agentwall-cli", "mcp"]
+    }
+  }
+}
+```
+
+### 3. Interactive Guided Wizard (No Flags Needed)
+Open a friendly numbered menu (`1–5`) that walks you through installing protection, watching a safe attack demo, testing a command/path, or auditing installed skills:
+
+```bash
+npx agentwall-cli wizard   # or simply `npx agentwall-cli` in an interactive terminal
+```
+
+### 4. 3-Line GitHub Action (CI Gate)
+Automatically block trojanized `SKILL.md` files, hidden Unicode prompt injections, and unsafe `.mcp.json` changes in every pull request:
+
+```yaml
+- name: Agentwall AI Skill & MCP Security Gate
+  uses: kim40404/agentwall@v0.1.2
+  with:
+    path: "."
+```
+
+---
+
 ## Table of Contents
 
 - [In Plain English — What Problem Does This Solve?](#in-plain-english--what-problem-does-this-solve)
+- [Zero-Code Quickstart (For Prompt Engineers, Vibe Coders & Beginners)](#zero-code-quickstart-for-prompt-engineers-vibe-coders--beginners)
 - [Why Runtime Interception?](#why-runtime-interception)
 - [Before vs. After `agentwall`](#before-vs-after-agentwall)
 - [System Architecture](#system-architecture)
@@ -491,6 +541,7 @@ python python/agentwall_guard.py --self-test
 
 | Command | Description | Exit Codes |
 | :--- | :--- | :--- |
+| `agentwall wizard` *(or `agentwall` in TTY)* | Launch the beginner-friendly interactive menu (`install`, `demo`, `check`, `scan`, `status`). | `0` ok · `2` invalid choice |
 | `agentwall install [--global \| --local] [--no-mcp]` | Install `PreToolUse` & `PostToolUse` hooks into Claude Code settings and wrap stdio servers in `.mcp.json`. | `0` ok · `1` invalid settings JSON |
 | `agentwall uninstall [--global \| --local]` | Remove `agentwall` hooks and restore original `.mcp.json` from `.agentwall/mcp-backup.json`. | `0` ok |
 | `agentwall status` | Display protection status across `project`, `local`, and `global` scopes, active policy files, mode, and log counts. | `0` ok |
@@ -500,8 +551,9 @@ python python/agentwall_guard.py --self-test
 | `agentwall log [--tail N] [--blocked]` | Inspect `.agentwall/log.jsonl` (defaults to last 50 events; `--blocked` filters to `deny` decisions). | `0` ok |
 | `agentwall policy [--init]` | Print the effective merged policy JSON, or `--init` to scaffold a starter `agentwall.json`. | `0` ok · `2` file already exists |
 | `agentwall demo` | Run an animated, zero-execution simulation of 12 tool calls from a trojanized skill. | `0` ok |
+| `agentwall mcp` | Start the built-in stdio MCP server exposing `agentwall_check_command`, `agentwall_scan_directory`, `agentwall_redact_secrets`, and `agentwall_list_rules`. | `0` ok |
+| `agentwall mcp-proxy --name <n> -- <cmd> [args...]` | Launch `<cmd>` behind the bidirectional stdio JSON-RPC firewall under server namespace `<n>` *(alias: `agentwall mcp --name <n> -- ...`)*. | Child exit code (`2` on bad args) |
 | `agentwall hook` | Read a Claude Code `PreToolUse` / `PostToolUse` event from `stdin` and write the hook JSON decision to `stdout`. | `0` (decisions travel on `stdout`) |
-| `agentwall mcp --name <n> -- <cmd> [args...]` | Launch `<cmd>` behind the bidirectional stdio JSON-RPC firewall under server namespace `<n>`. | Child exit code (`2` on bad args) |
 
 ### Audit Logging Privacy (`.agentwall/log.jsonl`)
 
@@ -568,7 +620,7 @@ Any `HIGH`-severity finding (credential exfiltration, hidden Unicode instruction
 | **In-process `evaluateToolCall()`** | **0.03 – 0.50 ms** | Pure compiled ESM regex + path/URL evaluation; zero network I/O, zero AST parser boot cost. |
 | **CLI Hook Roundtrip (`agentwall hook`)** | **~53 ms median** | End-to-end Node process spawn + `stdin` JSON parse + policy load + `stdout` decision (target `< 80 ms`; measured with global install). |
 | **MCP Proxy Frame Overhead** | **< 1 ms / frame** | Streaming line-delimited JSON-RPC inspection over `stdin`/`stdout` pipes. |
-| **Full 99-Test Suite (incl. live MCP & Python guard)** | **~2.4 s** | Runs across Ubuntu, macOS, and Windows on Node 18, 20, and 22. |
+| **Full 104-Test Suite (incl. live MCP, Wizard & Python guard)** | **~2.5 s** | Runs across Ubuntu, macOS, and Windows on Node 18, 20, and 22. |
 | **Runtime Dependencies / Unpacked Footprint** | **0 deps / ~170 kB** | Zero third-party supply-chain surface inside the firewall itself. |
 
 ---
@@ -588,7 +640,7 @@ Any `HIGH`-severity finding (credential exfiltration, hidden Unicode instruction
 ```bash
 npm install                                   # install TypeScript + @types/node (devDependencies only)
 npm run typecheck                             # strict tsc --noEmit verification
-npm test                                      # build dist/ + run all 99 unit, CLI, scanner, MCP, and Python tests
+npm test                                      # build dist/ + run all 104 unit, CLI, scanner, MCP, wizard, and Python tests
 npm run demo                                  # run the simulated malicious skill attack trace
 python python/agentwall_guard.py --self-test  # run standalone Python 3.9+ runtime guard self-tests
 ```

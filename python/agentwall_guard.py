@@ -236,16 +236,23 @@ def _run_self_test() -> int:
     return 0
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for standalone verification and PEP 621 console script `agentwall-guard`."""
     p = argparse.ArgumentParser(description="agentwall Python runtime guard")
     p.add_argument("--self-test", action="store_true", help="Run built-in verification suite")
     p.add_argument("--check-cmd", help="Evaluate a shell command and exit 1 if denied")
     p.add_argument("--check-path", help="Evaluate a file path read and exit 1 if denied")
-    ns = p.parse_args()
-    if ns.self_test: sys.exit(_run_self_test())
+    ns = p.parse_args(argv)
+    if ns.self_test:
+        return _run_self_test()
     for val, fn in ((ns.check_cmd, check_command), (ns.check_path, check_file_path)):
         if val:
             r = fn(val)
             print(f"{r.decision.upper()} [{r.rule_id}] {r.reason}")
-            sys.exit(1 if r.blocked else 0)
+            return 1 if r.blocked else 0
     p.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

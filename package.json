@@ -1,6 +1,6 @@
 {
   "name": "agentwall-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A runtime firewall for AI coding agents. Blocks skills and MCP servers that steal secrets, phone home or wreck your machine, before the command runs.",
   "type": "module",
   "main": "./dist/index.js",
@@ -18,10 +18,11 @@
   "files": [
     "bin",
     "dist",
-    "python",
+    "python/*.py",
     "scripts",
     "skills",
     "demo",
+    "server.json",
     "README.md",
     "LICENSE"
   ],
@@ -54,7 +55,7 @@
     "type": "git",
     "url": "git+https://github.com/kim40404/agentwall.git"
   },
-  "homepage": "https://github.com/kim40404/agentwall#readme",
+  "homepage": "https://kimsang-agent-suite.vercel.app/#agentwall",
   "bugs": {
     "url": "https://github.com/kim40404/agentwall/issues"
   },

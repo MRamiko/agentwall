@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "io.github.kim40404/agentwall",
+  "description": "Runtime firewall & security scanner for AI coding agents and MCP servers (0 dependencies).",
+  "version": "0.1.2",
+  "repository": {
+    "url": "https://github.com/kim40404/agentwall",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registry_type": "npm",
+      "identifier": "agentwall-cli",
+      "version": "0.1.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "package_arguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}
