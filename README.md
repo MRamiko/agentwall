@@ -671,3 +671,8 @@ The `agentwall` MCP server is listed on [Glama](https://glama.ai/mcp/servers/kim
 ## License
 
 [MIT](./LICENSE) © Kimsang Silalahi
+
+## Policy recipes
+
+Copy-paste `agentwall.json` presets for Python and FastAPI, Terraform, and Kubernetes repositories are available in [docs/recipes.md](./docs/recipes.md).
+
