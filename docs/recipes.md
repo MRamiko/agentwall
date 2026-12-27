@@ -2,11 +2,11 @@
 
 Copy one preset into `agentwall.json` in your repository root, then adjust the allow lists for your project. Every preset keeps the default secret and destructive-command protections, adds project-specific protected paths, and limits network access to package registries and source hosts. Add your own internal hosts only when an agent genuinely needs them.
 
-After copying a preset, check a command without running it:
+After copying a preset into `agentwall.json` in your repository root, check a command without running it. The check command loads `agentwall.json` automatically:
 
 ```bash
-agentwall check --policy agentwall.json -- "pip install fastapi"
-agentwall check --policy agentwall.json -- "cat .env"
+agentwall check "pip install fastapi"
+agentwall check "cat .env"
 ```
 
 The first command should be allowed for the Python preset. Reading `.env` should be blocked.
@@ -17,7 +17,6 @@ Use this for a FastAPI service that installs packages from PyPI and should never
 
 ```json
 {
-  "version": 1,
   "mode": "enforce",
   "protectedPaths": [
     ".env",
@@ -34,7 +33,7 @@ Use this for a FastAPI service that installs packages from PyPI and should never
   ],
   "network": {
     "allow": ["pypi.org", "files.pythonhosted.org", "github.com", "api.github.com"],
-    "denyUnknown": true
+    "unknownHost": "deny"
   },
   "rules": [
     { "id": "no-env-read", "action": "deny", "match": "(^|\\s)(cat|less|more|head|tail|grep|rg)\\s+[^\\n]*\\.env(\\s|$)", "reason": "Environment files can contain secrets." },
@@ -56,7 +55,6 @@ Use this for infrastructure repositories. It protects state and variable files, 
 
 ```json
 {
-  "version": 1,
   "mode": "enforce",
   "protectedPaths": [
     "**/*.tfstate",
@@ -71,7 +69,7 @@ Use this for infrastructure repositories. It protects state and variable files, 
   ],
   "network": {
     "allow": ["registry.terraform.io", "releases.hashicorp.com", "github.com", "api.github.com"],
-    "denyUnknown": true
+    "unknownHost": "deny"
   },
   "rules": [
     { "id": "no-terraform-apply", "action": "deny", "match": "\\bterraform\\s+(apply|destroy)\\b", "reason": "Terraform apply and destroy must be run by a human after reviewing the plan." },
@@ -93,7 +91,6 @@ Use this for repositories with Kubernetes manifests or Helm charts. It protects 
 
 ```json
 {
-  "version": 1,
   "mode": "enforce",
   "protectedPaths": [
     "**/kubeconfig*",
@@ -107,7 +104,7 @@ Use this for repositories with Kubernetes manifests or Helm charts. It protects 
   ],
   "network": {
     "allow": ["registry-1.docker.io", "auth.docker.io", "ghcr.io", "quay.io", "github.com", "api.github.com"],
-    "denyUnknown": true
+    "unknownHost": "deny"
   },
   "rules": [
     { "id": "no-kubectl-delete", "action": "deny", "match": "\\bkubectl\\s+delete\\b", "reason": "Deleting cluster resources needs human review." },
