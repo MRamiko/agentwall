@@ -8,8 +8,12 @@ import { loadPolicy } from "../dist/policy.js";
 
 // The example policies live in docs/recipes.md. Extract every fenced json
 // block from that file so the docs and this test cannot drift apart.
+// Splitting on the fence keeps this working with CRLF line endings too.
 const recipes = readFileSync(new URL("../docs/recipes.md", import.meta.url), "utf8");
-const examples = [...recipes.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => match[1]);
+const examples = recipes
+  .split("```")
+  .filter((part) => part.trimStart().startsWith("json"))
+  .map((part) => part.trimStart().slice("json".length).trim());
 
 const cases = [
   {
@@ -24,7 +28,7 @@ const cases = [
   },
   {
     name: "Kubernetes",
-    allow: ["kubectl get pods", "curl https://kubernetes.io/"],
+    allow: ["kubectl get pods", "curl https://ghcr.io/"],
     block: ["kubectl delete pod api", "curl https://example.com/"],
   },
 ];
