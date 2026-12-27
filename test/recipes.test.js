@@ -46,14 +46,14 @@ for (const [index, preset] of cases.entries()) {
       const { policy } = loadPolicy(dir, { home: dir });
       for (const command of preset.allow) {
         assert.equal(
-          evaluate({ tool: "Bash", command }, policy).decision,
+          evaluate({ tool_name: "Bash", tool_input: { command } }, policy).decision,
           "allow",
           `expected ALLOW for: ${command}`,
         );
       }
       for (const command of preset.block) {
         assert.equal(
-          evaluate({ tool: "Bash", command }, policy).decision,
+          evaluate({ tool_name: "Bash", tool_input: { command } }, policy).decision,
           "deny",
           `expected BLOCK for: ${command}`,
         );
