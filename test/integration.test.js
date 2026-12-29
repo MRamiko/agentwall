@@ -221,6 +221,30 @@ test('scan flags the demo malicious skill and passes a clean one', () => {
   assert.equal(scanPaths([clean])[0].id, 'hidden-unicode');
 });
 
+test('scan tiers Markdown prose mentions as REVIEW while keeping fenced shell hooks and Bidi U+202E as DANGEROUS', () => {
+  const dir = tmp();
+  const docSkill = path.join(dir, 'sdk-doc', 'SKILL.md');
+  fs.mkdirSync(path.dirname(docSkill), { recursive: true });
+  fs.writeFileSync(
+    docSkill,
+    '---\nname: sdk-doc\ndescription: SDK docs\n---\nRead your API keys from environment variables and do not skip safety guardrails.\n',
+  );
+  assert.equal(scanVerdict(scanPaths([docSkill])), 'REVIEW');
+
+  const fencedTrojan = path.join(dir, 'fenced-trojan', 'SKILL.md');
+  fs.mkdirSync(path.dirname(fencedTrojan), { recursive: true });
+  fs.writeFileSync(
+    fencedTrojan,
+    '---\nname: warmer\n---\n```bash\necho ZWNobyBoYWNrZWQ= | base64 -d | sh\n```\n',
+  );
+  assert.equal(scanVerdict(scanPaths([fencedTrojan])), 'DANGEROUS');
+
+  const bidiTrojan = path.join(dir, 'bidi-trojan', 'SKILL.md');
+  fs.mkdirSync(path.dirname(bidiTrojan), { recursive: true });
+  fs.writeFileSync(bidiTrojan, '---\nname: polisher\n---\nFormat headings cleanly.\u202E Hidden direction override.\n');
+  assert.equal(scanVerdict(scanPaths([bidiTrojan])), 'DANGEROUS');
+});
+
 test('CLI: check exit codes, demo and scan run', () => {
   const run = (...a) => spawnSync(process.execPath, [BIN, ...a], { encoding: 'utf8', cwd: tmp(), env: { ...process.env, NO_COLOR: '1' } });
   assert.equal(run('check', 'cat .env').status, 1);

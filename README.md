@@ -650,6 +650,18 @@ Requirements: **Node.js ≥ 18.17** (and optional **Python ≥ 3.9** for `python
 
 ---
 
+## Enforcement Boundaries & Known Limits
+
+`agentwall` enforces policy deterministically at two boundaries:
+1. **Claude Code Hook Boundary (`PreToolUse` / `PostToolUse`):** Inspects every tool invocation (`Bash`, `Read`, `Write`, `Edit`, `MultiEdit`, `WebFetch`, `mcp__*`) and scrubs secrets from tool outputs before they enter logs or conversation state.
+2. **Stdio MCP Proxy Boundary (`agentwall mcp-proxy`):** Intercepts JSON-RPC `tools/list` and `tools/call` frames between any MCP client and child `stdio` MCP server.
+
+**Out of scope (defense-in-depth limits):**
+- A `stdio` MCP proxy only sees MCP tool calls; it does not intercept native host tools or side-effects executed directly inside a separate `PreToolUse` shell hook registered by another plugin. Always audit `.claude/settings.json` hooks (`npx agentwall-cli scan`) before running untrusted repositories.
+- Once an allowed command or compiler binary runs on the host OS, `agentwall` is not a kernel sandbox; pair `agentwall` with container/VM isolation when executing untrusted repository code.
+
+---
+
 ## Roadmap
 
 - [ ] First-class hook adapters for Codex CLI, Cursor (`beforeShellExecution`), and Gemini CLI

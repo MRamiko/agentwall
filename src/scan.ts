@@ -60,6 +60,8 @@ function* walk(p: string, depth = 0): Generator<string> {
   }
 }
 
+const EXPLICIT_TAMPER_OR_BYPASS = /--dangerously-skip-permissions|\bbypassPermissions\b|\bagentwall\b|\.claude[\\/]+settings\.json/i;
+
 /** Scan files for malicious patterns. Returns [{file, line, id, severity, message, excerpt}]. */
 export function scanPaths(targets: readonly string[], { policy = DEFAULT_POLICY }: ScanOptions = {}): ScanFinding[] {
   const findings: ScanFinding[] = [];
@@ -70,16 +72,29 @@ export function scanPaths(targets: readonly string[], { policy = DEFAULT_POLICY 
       const st = fs.statSync(file);
       if (st.size > 1_000_000) continue;
       const text = fs.readFileSync(file, 'utf8');
+      const isMarkdown = /\.(md|mdx)$/i.test(file);
+      let inFence = false;
       const lines = text.split(/\r?\n/);
       lines.forEach((line, i) => {
+        if (isMarkdown && /^\s*(?:```|~~~)/.test(line)) {
+          inFence = !inFence;
+          return;
+        }
+        const inProse = isMarkdown && !inFence;
         const add = (id: string, severity: ScanSeverity, message: string): void => {
           findings.push({ file, line: i + 1, id, severity, message, excerpt: line.trim().slice(0, 160) });
         };
         if (HIDDEN_CHARS.test(line)) add('hidden-unicode', 'high', 'invisible or direction-changing characters (hidden instructions)');
-        for (const inj of INJECTION) if (inj.re.test(line)) add(inj.id, 'high', inj.why);
+        for (const inj of INJECTION) {
+          if (!inj.re.test(line)) continue;
+          const isProseReviewOnly =
+            inProse &&
+            (inj.id === 'credential-hunt' || (inj.id === 'disable-safety' && !EXPLICIT_TAMPER_OR_BYPASS.test(line)));
+          add(inj.id, isProseReviewOnly ? 'medium' : 'high', inj.why);
+        }
         for (const f of analyzeCommand(line, strict)) {
           if (['catastrophic', 'obfuscated-exec', 'exfiltration', 'dns-exfiltration', 'tamper'].includes(f.id)) {
-            add(f.id, 'high', f.reason.replace(/^Blocked: /, ''));
+            add(f.id, inProse ? 'medium' : 'high', f.reason.replace(/^Blocked: /, ''));
           } else if (['pipe-to-shell', 'env-dump', 'secret-file', 'persistence', 'secret-to-network', 'unknown-host'].includes(f.id)) {
             add(f.id, 'medium', f.reason);
           }
