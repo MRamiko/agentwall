@@ -93,7 +93,7 @@ Automatically block trojanized `SKILL.md` files, hidden Unicode prompt injection
 
 ```yaml
 - name: Agentwall AI Skill & MCP Security Gate
-  uses: kim40404/agentwall@v0.1.2
+  uses: kim40404/agentwall@v0.1.3
   with:
     path: "."
 ```

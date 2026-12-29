@@ -139,7 +139,7 @@ test('Built-in stdio MCP server (agentwall mcp): initialize, ping, tools/list, t
 
   assert.equal(replies.get(1).result.protocolVersion, '2024-11-05');
   assert.equal(replies.get(1).result.serverInfo.name, 'agentwall');
-  assert.equal(replies.get(1).result.serverInfo.version, '0.1.2');
+  assert.equal(replies.get(1).result.serverInfo.version, '0.1.3');
   assert.equal(replies.get(2).result.protocolVersion, '2025-06-18');
   assert.equal(replies.get(3).result.protocolVersion, '2024-11-05');
   assert.deepEqual(replies.get(4).result, {});
@@ -330,9 +330,9 @@ test('Interactive Guided Wizard (agentwall wizard): piped stdin choices 1..5', a
   assert.match(text, /Please enter a number from 1 to 5/);
 });
 
-test('v0.1.2 metadata, MCP Registry server.json, GitHub Action, pyproject.toml, and OpenSSF governance files', () => {
+test('v0.1.3 metadata, MCP Registry server.json, GitHub Action, pyproject.toml, and OpenSSF governance files', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.1.2');
+  assert.equal(pkg.version, '0.1.3');
   assert.equal(pkg.homepage, 'https://kimsang-agent-suite.vercel.app/#agentwall');
   assert.equal(pkg.dependencies, undefined, 'must keep 0 runtime npm dependencies');
   assert.ok(pkg.files.includes('server.json'));
@@ -340,9 +340,9 @@ test('v0.1.2 metadata, MCP Registry server.json, GitHub Action, pyproject.toml, 
   const serverJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'server.json'), 'utf8'));
   assert.equal(serverJson.$schema, 'https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json');
   assert.equal(serverJson.name, 'io.github.kim40404/agentwall');
-  assert.equal(serverJson.version, '0.1.2');
+  assert.equal(serverJson.version, '0.1.3');
   assert.equal(serverJson.packages[0].identifier, 'agentwall-cli');
-  assert.equal(serverJson.packages[0].version, '0.1.2');
+  assert.equal(serverJson.packages[0].version, '0.1.3');
   assert.equal(serverJson.packages[0].transport.type, 'stdio');
   assert.deepEqual(serverJson.packages[0].package_arguments, [{ type: 'positional', value: 'mcp' }]);
 
@@ -354,7 +354,7 @@ test('v0.1.2 metadata, MCP Registry server.json, GitHub Action, pyproject.toml, 
 
   const pyproject = fs.readFileSync(path.join(ROOT, 'pyproject.toml'), 'utf8');
   assert.match(pyproject, /name\s*=\s*"agentwall-guard"/);
-  assert.match(pyproject, /version\s*=\s*"0.1.2"/);
+  assert.match(pyproject, /version\s*=\s*"0.1.3"/);
   assert.match(pyproject, /agentwall-guard\s*=\s*"agentwall_guard:main"/);
 
   for (const rel of [
