@@ -2,6 +2,7 @@
   "name": "agentwall-cli",
   "version": "0.1.3",
   "description": "A runtime firewall for AI coding agents. Blocks skills and MCP servers that steal secrets, phone home or wreck your machine, before the command runs.",
+  "mcpName": "io.github.kim40404/agentwall",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

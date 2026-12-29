@@ -338,13 +338,13 @@ test('v0.1.3 metadata, MCP Registry server.json, GitHub Action, pyproject.toml, 
   assert.ok(pkg.files.includes('server.json'));
 
   const serverJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'server.json'), 'utf8'));
-  assert.equal(serverJson.$schema, 'https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json');
+  assert.equal(pkg.mcpName, 'io.github.kim40404/agentwall');
+  assert.equal(serverJson.$schema, 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json');
   assert.equal(serverJson.name, 'io.github.kim40404/agentwall');
   assert.equal(serverJson.version, '0.1.3');
-  assert.equal(serverJson.packages[0].identifier, 'agentwall-cli');
-  assert.equal(serverJson.packages[0].version, '0.1.3');
+  assert.equal(serverJson.packages[0].registryType, 'oci');
+  assert.equal(serverJson.packages[0].identifier, 'ghcr.io/kim40404/agentwall:0.1.3');
   assert.equal(serverJson.packages[0].transport.type, 'stdio');
-  assert.deepEqual(serverJson.packages[0].package_arguments, [{ type: 'positional', value: 'mcp' }]);
 
   const actionYml = fs.readFileSync(path.join(ROOT, 'action.yml'), 'utf8');
   assert.match(actionYml, /name:\s*"Agentwall — AI Skill & MCP Security Gate"/);
