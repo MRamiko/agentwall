@@ -16,8 +16,10 @@ Third-party skills, slash commands, and MCP servers execute with *your* OS user,
 ![Python Guard](https://img.shields.io/badge/Python%20Guard-3.9%2B-3776AB?logo=python&logoColor=white)
 ![Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
 ![Node](https://img.shields.io/badge/node-%3E%3D18.17-339933?logo=node.js&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-104%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-109%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+
+**[⚡ Live Cloud Skill Scanner](https://kimsang-agent-suite.vercel.app/#live-auditor)** · **[🔌 1-Click Zero-Install HTTP MCP](https://kimsang-agent-suite.vercel.app/#mcp-quickstart)** · **[📊 25-Skill Security Benchmark](https://github.com/kim40404/claude-skills-security-audit)** · **[📦 Enterprise CI Pack ($19)](https://ko-fi.com/s/82815aa626)** · **[🚀 48h Engineering Sprints](https://kimsang-agent-suite.vercel.app/#pro-checkout)**
 
 ```bash
 npx agentwall-cli install      # protect Claude Code hooks + wrap .mcp.json stdio servers
