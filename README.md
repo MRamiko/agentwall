@@ -673,23 +673,17 @@ Requirements: **Node.js ≥ 18.17** (and optional **Python ≥ 3.9** for `python
 
 ---
 
-## Zero-Install Remote HTTP MCP, Cloud API & Glama
+## Open-Core Editions: Free Local CLI vs. Managed Cloud & Enterprise Hardening
 
-Don't want to install anything locally? Connect Claude Web, Claude Desktop, Cursor, VS Code, or n8n directly to the hosted **Streamable HTTP MCP** endpoint, or run scans in the cloud:
+| Edition | Who It's For | Capabilities Included | Get Started |
+| :--- | :--- | :--- | :--- |
+| **Community CLI (`MIT`, Free)** | Individual developers | Local workstation `PreToolUse` hook & `stdio` MCP proxy; manual terminal policy setup. | `npx agentwall-cli install` |
+| **Managed Cloud API & Actor** | Security CI gates & SaaS platforms | Hosted REST firewall inspection, scheduled GitHub repo/skill supply-chain scanning, webhook alerts & managed SLA. | [RapidAPI ($0–$49/mo)](https://rapidapi.com/KimiSilalahi766/api/ai-agent-security-firewall-and-qa-suite) · [Apify Cloud Actor](https://apify.com/kimsangsilalahi/agentwall-security-scanner) |
+| **Enterprise Policies & Custom MCP** | Startups & engineering orgs | **[SOC2 / Fintech CI Policy Pack ($19 ZIP)](https://ko-fi.com/s/82815aa626)** or turnkey **[Custom MCP Server + AgentWall Hardening ($750)](https://contra.com/s/UOQPPc6r-custom-mcp-server-and-sub-millisecond-agent-security-guardrail)**. | [Hire on Contra](https://contra.com/s/UOQPPc6r-custom-mcp-server-and-sub-millisecond-agent-security-guardrail) |
 
 - **Zero-Install Remote Streamable HTTP MCP URL:** `https://kimsang-agent-suite.vercel.app/api/mcp/agentwall`
-- **Hosted Cloud REST API (Free / Pro SLA):** [RapidAPI Hub — AI Agent Security Firewall & QA Suite](https://rapidapi.com/KimiSilalahi766/api/ai-agent-security-firewall-and-qa-suite)
-- **Serverless Cloud Actor:** [Apify Store — AgentWall Security Scanner](https://apify.com/kimsangsilalahi/agentwall-security-scanner)
 - **Glama Online Inspector:** [glama.ai/mcp/servers/kim40404/agentwall](https://glama.ai/mcp/servers/kim40404/agentwall) · **Official Anthropic MCP Registry:** `io.github.kim40404/agentwall`
-
----
-
-## Enterprise CI Pack, Done-For-You Sprints & Sponsorship
-
-- 📦 **[Enterprise AI Agent Firewall & CI DevSecOps Pack ($19 Instant ZIP)](https://ko-fi.com/s/82815aa626)** — 3 production `.agentwall.json` policies (Fintech Zero-Exfil, SOC2 SaaS, Headless Zero-Trust CI), 3 drop-in GitHub Actions security/benchmark gates, hardened enterprise `CLAUDE.md`, and 20-point MCP audit checklist *(IDR / DANA checkout also available at [kimsang-agent-suite.vercel.app/#pro-checkout](https://kimsang-agent-suite.vercel.app/#pro-checkout))*.
-- 🚀 **Fixed-Scope Engineering Sprints (48–72h PR Delivery):** [48h Web QA & Playwright Regression Sprint ($99)](https://ko-fi.com/c/78023106f9) · [Custom Website-to-MCP & Typed SDK Build ($149)](https://ko-fi.com/kimsangsilalahi/commissions?commissionAlias=e1bbfb4625)
-- ❤️ **Support Open-Source Development:** [Sponsor on Ko-fi (0% platform fee, PayPal/Card)](https://ko-fi.com/kimsangsilalahi)
-- 👨‍💻 **Author & Remote Roles:** Built by **Kimsang Silalahi** ([GitHub](https://github.com/kim40404) · [Portfolio](https://kimsilalahi.vercel.app) · [LinkedIn](https://www.linkedin.com/in/kimsang-silalahi-3a8b13308) · [kimsilalahi@gmail.com](mailto:kimsilalahi@gmail.com)).
+- 👨‍💻 **Author:** Built by **Kimsang Silalahi** ([GitHub](https://github.com/kim40404) · [Portfolio](https://kimsilalahi.vercel.app) · [Contra](https://contra.com/kimsang_silalahi_akl5uz44) · [YouTube](https://www.youtube.com/@Kimsang_Silalahi) · [kimsilalahi@gmail.com](mailto:kimsilalahi@gmail.com)).
 
 ---
 
