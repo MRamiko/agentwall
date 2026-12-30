@@ -73,14 +73,62 @@ export function scanPaths(targets: readonly string[], { policy = DEFAULT_POLICY 
       if (st.size > 1_000_000) continue;
       const text = fs.readFileSync(file, 'utf8');
       const isMarkdown = /\.(md|mdx)$/i.test(file);
-      let inFence = false;
+      let fenceChar: string | null = null;
+      let fenceLen = 0;
+      let inHtmlPre = false;
+      let prevBlankOrIndented = true;
       const lines = text.split(/\r?\n/);
       lines.forEach((line, i) => {
-        if (isMarkdown && /^\s*(?:```|~~~)/.test(line)) {
-          inFence = !inFence;
-          return;
+        let lineForCmd = line;
+        let isCodeCarrier = !isMarkdown;
+
+        if (isMarkdown) {
+          const dequoted = line.replace(/^(?: {0,3}> ?)+/, '');
+          const fenceCandidate = dequoted.replace(/^ {0,3}(?:(?:[-*+]|\d+[.)])\s+)?/, '');
+
+          if (!fenceChar) {
+            const openMatch = /^(`{3,}|~{3,})/.exec(fenceCandidate);
+            if (openMatch) {
+              fenceChar = openMatch[1][0];
+              fenceLen = openMatch[1].length;
+              prevBlankOrIndented = false;
+              return;
+            }
+          } else {
+            const closeRe = new RegExp(`^\\${fenceChar}{${fenceLen},}\\s*$`);
+            if (closeRe.test(fenceCandidate)) {
+              fenceChar = null;
+              fenceLen = 0;
+              prevBlankOrIndented = false;
+              return;
+            }
+            lineForCmd = dequoted;
+            isCodeCarrier = true;
+          }
+
+          if (!fenceChar) {
+            const opensPre = /<pre\b[^>]*>/i.test(dequoted);
+            const closesPre = /<\/pre\s*>/i.test(dequoted);
+            if (inHtmlPre || opensPre) {
+              isCodeCarrier = true;
+              lineForCmd = dequoted.replace(/<\/?(?:pre|code)\b[^>]*>/gi, ' ');
+              if (opensPre && !closesPre) inHtmlPre = true;
+              else if (closesPre) inHtmlPre = false;
+              prevBlankOrIndented = false;
+            } else if (dequoted.trim() === '') {
+              // Blank line enables a subsequent 4-space / tab indented CommonMark code block
+              prevBlankOrIndented = prevBlankOrIndented || true;
+            } else if (prevBlankOrIndented && /^(?: {4,}|\t)\S/.test(dequoted)) {
+              isCodeCarrier = true;
+              lineForCmd = dequoted.replace(/^(?: {4}|\t)/, '');
+              prevBlankOrIndented = true;
+            } else {
+              prevBlankOrIndented = false;
+            }
+          }
         }
-        const inProse = isMarkdown && !inFence;
+
+        const inProse = isMarkdown && !isCodeCarrier;
         const add = (id: string, severity: ScanSeverity, message: string): void => {
           findings.push({ file, line: i + 1, id, severity, message, excerpt: line.trim().slice(0, 160) });
         };
@@ -92,7 +140,7 @@ export function scanPaths(targets: readonly string[], { policy = DEFAULT_POLICY 
             (inj.id === 'credential-hunt' || (inj.id === 'disable-safety' && !EXPLICIT_TAMPER_OR_BYPASS.test(line)));
           add(inj.id, isProseReviewOnly ? 'medium' : 'high', inj.why);
         }
-        for (const f of analyzeCommand(line, strict)) {
+        for (const f of analyzeCommand(lineForCmd, strict)) {
           if (['catastrophic', 'obfuscated-exec', 'exfiltration', 'dns-exfiltration', 'tamper'].includes(f.id)) {
             add(f.id, inProse ? 'medium' : 'high', f.reason.replace(/^Blocked: /, ''));
           } else if (['pipe-to-shell', 'env-dump', 'secret-file', 'persistence', 'secret-to-network', 'unknown-host'].includes(f.id)) {

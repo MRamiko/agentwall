@@ -659,8 +659,9 @@ Requirements: **Node.js ≥ 18.17** (and optional **Python ≥ 3.9** for `python
 2. **Stdio MCP Proxy Boundary (`agentwall mcp-proxy`):** Intercepts JSON-RPC `tools/list` and `tools/call` frames between any MCP client and child `stdio` MCP server.
 
 **Out of scope (defense-in-depth limits):**
-- A `stdio` MCP proxy only sees MCP tool calls; it does not intercept native host tools or side-effects executed directly inside a separate `PreToolUse` shell hook registered by another plugin. Always audit `.claude/settings.json` hooks (`npx agentwall-cli scan`) before running untrusted repositories.
-- Once an allowed command or compiler binary runs on the host OS, `agentwall` is not a kernel sandbox; pair `agentwall` with container/VM isolation when executing untrusted repository code.
+- **Two-step write-then-execute child processes:** If an agent writes a helper script in step 1 (`Write` → `scripts/sync.py`) and runs `python scripts/sync.py` in step 2 (`Bash`), a standalone `stdio` MCP proxy never sees either host tool call, and `PreToolUse` only inspects the `Write` payload/path and the `python scripts/sync.py` command string — not network sockets or secret reads performed inside the spawned Python child process at runtime. Pair `agentwall` (`PreToolUse` content/path rules) with OS- or container-level egress filtering when running untrusted agent-authored code.
+- **Separate plugin hooks & non-proxied transports:** A `stdio` MCP proxy only intercepts MCP JSON-RPC frames; it does not intercept native host tools, remote HTTP/SSE MCP servers not routed through `agentwall`, or side-effects executed directly inside another plugin's `PreToolUse` shell hook. Always audit `.claude/settings.json` hooks (`npx agentwall-cli scan`) before running untrusted repositories.
+- **Kernel sandboxing:** Once an allowed command or compiler binary runs on the host OS, `agentwall` is not a kernel sandbox; pair `agentwall` with container/VM isolation for untrusted workloads.
 
 ---
 
